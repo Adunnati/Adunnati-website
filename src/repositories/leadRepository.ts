@@ -9,8 +9,9 @@ const API_BASE = (
 
 const CREATE_LEAD_URL = `${API_BASE}/api/leads`;
 
-const OPENCAGE_API_KEY =
-  import.meta.env.VITE_OPENCAGE_API_KEY || '1aa755566a6d41bf8244ae6e766900ee';
+// const OPENCAGE_API_KEY =
+//   import.meta.env.VITE_OPENCAGE_API_KEY || '1aa755566a6d41bf8244ae6e766900ee';
+const OPENCAGE_API_KEY =import.meta.env.VITE_OPENCAGE_API_KEY || '87c82f84fcd247a18a7e0133bd8ae9ef';
 
 interface Coordinates {
   lat: number;
