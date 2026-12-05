@@ -3,7 +3,7 @@ import type { DeviceType, TrackingDetails } from '../types';
 const TRACKING_STORAGE_KEY = 'adunnati_tracking_details';
 
 const DEFAULT_TRACKING_DETAILS: TrackingDetails = {
-  trackingKey: 'adunnati',
+  trackingKey: '',
   source: 'adunnati-website',
   utmMedium: '',
   utmCampaign: '',
