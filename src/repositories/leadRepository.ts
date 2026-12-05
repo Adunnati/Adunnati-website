@@ -1,11 +1,11 @@
 import type { CreateLeadPayload, CreateLeadResponse } from '../types';
 
-// const API_BASE = (
-//   import.meta.env.VITE_API_BASE_URL || 'https://super-backend-eosin.vercel.app'
-// ).replace(/\/+$/, '');
 const API_BASE = (
-  import.meta.env.VITE_API_BASE_LOCAL_URL || 'http://localhost:5000'
+  import.meta.env.VITE_API_BASE_URL || 'https://super-backend-eosin.vercel.app'
 ).replace(/\/+$/, '');
+// const API_BASE = (
+//   import.meta.env.VITE_API_BASE_LOCAL_URL || 'http://localhost:5000'
+// ).replace(/\/+$/, '');
 
 const CREATE_LEAD_URL = `${API_BASE}/api/leads`;
 
