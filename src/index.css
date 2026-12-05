@@ -1740,6 +1740,13 @@ footer {
     padding: 15px 30px;
 }
 
+.talk-submit-btn:disabled {
+    opacity: 0.72;
+    cursor: not-allowed;
+    transform: none;
+    box-shadow: 0 4px 16px rgba(20, 19, 18, 0.12);
+}
+
 .talk-submit-arrow {
     display: inline-block;
     transition: transform var(--transition-smooth);

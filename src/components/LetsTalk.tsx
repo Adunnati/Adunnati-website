@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   LightbulbIcon,
   PencilIcon,
@@ -11,6 +11,8 @@ import {
   LockIcon,
 } from './icons/TalkIcons';
 import { ArrowUpRight } from './icons/ArrowUpRight';
+import { resolveGeoAddress, submitLead } from '../repositories/leadRepository';
+import { getDeviceType, getTrackingDetails, splitName } from '../utils/tracking';
 
 interface TalkFormData {
   fullName: string;
@@ -73,7 +75,12 @@ const TALK_INPUT_FIELDS: Array<{
 export const LetsTalk: React.FC = () => {
   const [formData, setFormData] = useState<TalkFormData>(INITIAL_FORM_DATA);
   const [isSubmitted, setIsSubmitted] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
+
+  useEffect(() => {
+    getTrackingDetails();
+  }, []);
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
     const { name, value } = e.target;
@@ -81,24 +88,67 @@ export const LetsTalk: React.FC = () => {
     if (errorMessage) setErrorMessage('');
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isSubmitting) return;
 
-    if (!formData.fullName.trim()) {
+    const fullName = formData.fullName.trim();
+    const workEmail = formData.workEmail.trim();
+    const whatsappNumber = formData.whatsappNumber.trim();
+    const companyName = formData.companyName.trim();
+    const message = formData.message.trim();
+
+    if (!fullName) {
       setErrorMessage('Please enter your full name.');
       return;
     }
-    if (!formData.workEmail.trim() || !formData.workEmail.includes('@')) {
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(workEmail)) {
       setErrorMessage('Please enter a valid work email.');
       return;
     }
-    if (!formData.whatsappNumber.trim()) {
-      setErrorMessage('Please enter your WhatsApp number.');
+    if (whatsappNumber.replace(/\D/g, '').length < 7) {
+      setErrorMessage('Please enter a valid WhatsApp number.');
       return;
     }
 
     setErrorMessage('');
-    setIsSubmitted(true);
+    setIsSubmitting(true);
+
+    try {
+      const [geoLocation, trackingDetails] = await Promise.all([
+        resolveGeoAddress(4000),
+        Promise.resolve(getTrackingDetails()),
+      ]);
+
+      const { firstName, lastName } = splitName(fullName);
+
+      await submitLead({
+        firstName,
+        lastName,
+        email: workEmail,
+        phone: whatsappNumber,
+        companyName,
+        message,
+        trackingKey: trackingDetails.trackingKey,
+        source: trackingDetails.source,
+        utmMedium: trackingDetails.utmMedium,
+        utmCampaign: trackingDetails.utmCampaign,
+        pageUrl: trackingDetails.pageUrl,
+        geoLocation,
+        deviceType: getDeviceType(),
+      });
+
+      setFormData(INITIAL_FORM_DATA);
+      setIsSubmitted(true);
+    } catch (error) {
+      const msg =
+        error instanceof Error && error.message
+          ? error.message
+          : 'Could not submit your enquiry. Please try again.';
+      setErrorMessage(msg);
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
@@ -276,9 +326,17 @@ export const LetsTalk: React.FC = () => {
 
                   {/* Row 6: Submit Button */}
                   <div className="talk-form-row talk-submit-row">
-                    <button type="submit" className="talk-submit-btn" id="talk-send-enquiry-btn">
-                      <span>Send Enquiry</span>
-                      <ArrowUpRight size={15} strokeWidth={2.4} className="talk-submit-arrow" />
+                    <button
+                      type="submit"
+                      className="talk-submit-btn"
+                      id="talk-send-enquiry-btn"
+                      disabled={isSubmitting}
+                      aria-busy={isSubmitting}
+                    >
+                      <span>{isSubmitting ? 'Sending...' : 'Send Enquiry'}</span>
+                      {!isSubmitting && (
+                        <ArrowUpRight size={15} strokeWidth={2.4} className="talk-submit-arrow" />
+                      )}
                     </button>
                   </div>
 

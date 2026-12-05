@@ -36,4 +36,31 @@ export interface WhyCardItem {
   mobileArtImg: string;
 }
 
+export type DeviceType = 'Mobile' | 'Tablet' | 'Desktop';
+
+export interface TrackingDetails {
+  trackingKey: string;
+  source: string;
+  utmMedium: string;
+  utmCampaign: string;
+  pageUrl: string;
+}
+
+export interface CreateLeadPayload extends TrackingDetails {
+  firstName: string;
+  lastName: string;
+  email: string;
+  phone: string;
+  companyName: string;
+  message: string;
+  geoLocation: string;
+  deviceType: DeviceType;
+}
+
+export interface CreateLeadResponse {
+  success: boolean;
+  message?: string;
+  error?: string;
+}
+
 
