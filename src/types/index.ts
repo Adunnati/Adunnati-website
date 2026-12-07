@@ -57,6 +57,14 @@ export interface CreateLeadPayload extends TrackingDetails {
   deviceType: DeviceType;
 }
 
+export interface TalkFormData {
+  fullName: string;
+  workEmail: string;
+  whatsappNumber: string;
+  companyName: string;
+  message: string;
+}
+
 export interface CreateLeadResponse {
   success: boolean;
   message?: string;

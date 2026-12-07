@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   LightbulbIcon,
   PencilIcon,
@@ -13,14 +13,8 @@ import {
 import { ArrowUpRight } from './icons/ArrowUpRight';
 import { resolveGeoAddress, submitLead } from '../repositories/leadRepository';
 import { getDeviceType, getTrackingDetails, splitName } from '../utils/tracking';
-
-interface TalkFormData {
-  fullName: string;
-  workEmail: string;
-  whatsappNumber: string;
-  companyName: string;
-  message: string;
-}
+import { validateTalkForm } from '../utils/formValidation';
+import type { TalkFormData } from '../types';
 
 const INITIAL_FORM_DATA: TalkFormData = {
   fullName: '',
@@ -33,6 +27,8 @@ const INITIAL_FORM_DATA: TalkFormData = {
 const TALK_INPUT_FIELDS: Array<{
   name: Exclude<keyof TalkFormData, 'message'>;
   type: React.HTMLInputTypeAttribute;
+  inputMode: React.HTMLAttributes<HTMLInputElement>['inputMode'];
+  maxLength: number;
   placeholder: string;
   autoComplete: string;
   required: boolean;
@@ -41,6 +37,8 @@ const TALK_INPUT_FIELDS: Array<{
   {
     name: 'fullName',
     type: 'text',
+    inputMode: 'text',
+    maxLength: 100,
     placeholder: 'Full Name *',
     autoComplete: 'name',
     required: true,
@@ -49,6 +47,8 @@ const TALK_INPUT_FIELDS: Array<{
   {
     name: 'workEmail',
     type: 'email',
+    inputMode: 'email',
+    maxLength: 254,
     placeholder: 'Work Email *',
     autoComplete: 'email',
     required: true,
@@ -57,6 +57,8 @@ const TALK_INPUT_FIELDS: Array<{
   {
     name: 'whatsappNumber',
     type: 'tel',
+    inputMode: 'tel',
+    maxLength: 20,
     placeholder: 'Whatsapp Number *',
     autoComplete: 'tel',
     required: true,
@@ -65,6 +67,8 @@ const TALK_INPUT_FIELDS: Array<{
   {
     name: 'companyName',
     type: 'text',
+    inputMode: 'text',
+    maxLength: 120,
     placeholder: 'Company / Brand Name',
     autoComplete: 'organization',
     required: false,
@@ -77,6 +81,8 @@ export const LetsTalk: React.FC = () => {
   const [isSubmitted, setIsSubmitted] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
+  const [invalidField, setInvalidField] = useState<keyof TalkFormData | null>(null);
+  const formRef = useRef<HTMLFormElement>(null);
 
   useEffect(() => {
     getTrackingDetails();
@@ -86,11 +92,23 @@ export const LetsTalk: React.FC = () => {
     const { name, value } = e.target;
     setFormData((prev) => ({ ...prev, [name]: value }));
     if (errorMessage) setErrorMessage('');
+    if (invalidField === name) setInvalidField(null);
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (isSubmitting) return;
+
+    const validationError = validateTalkForm(formData);
+    if (validationError) {
+      setErrorMessage(validationError.message);
+      setInvalidField(validationError.field);
+      const target = formRef.current?.elements.namedItem(validationError.field);
+      if (target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement) {
+        target.focus();
+      }
+      return;
+    }
 
     const fullName = formData.fullName.trim();
     const workEmail = formData.workEmail.trim();
@@ -98,20 +116,8 @@ export const LetsTalk: React.FC = () => {
     const companyName = formData.companyName.trim();
     const message = formData.message.trim();
 
-    if (!fullName) {
-      setErrorMessage('Please enter your full name.');
-      return;
-    }
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(workEmail)) {
-      setErrorMessage('Please enter a valid work email.');
-      return;
-    }
-    if (whatsappNumber.replace(/\D/g, '').length < 7) {
-      setErrorMessage('Please enter a valid WhatsApp number.');
-      return;
-    }
-
     setErrorMessage('');
+    setInvalidField(null);
     setIsSubmitting(true);
 
     try {
@@ -280,36 +286,42 @@ export const LetsTalk: React.FC = () => {
                   </button>
                 </div>
               ) : (
-                <form className="talk-form" onSubmit={handleSubmit} noValidate>
+                <form ref={formRef} className="talk-form" onSubmit={handleSubmit} noValidate>
                   {errorMessage && (
                     <div className="talk-error-alert" role="alert">
                       {errorMessage}
                     </div>
                   )}
 
-                  {TALK_INPUT_FIELDS.map((field) => (
-                    <div className="talk-form-row" key={field.name}>
-                      <div className="talk-input-field">
-                        <span className="talk-field-icon" aria-hidden="true">
-                          {field.renderIcon()}
-                        </span>
-                        <input
-                          type={field.type}
-                          name={field.name}
-                          value={formData[field.name]}
-                          onChange={handleInputChange}
-                          placeholder={field.placeholder}
-                          className="talk-input"
-                          autoComplete={field.autoComplete}
-                          required={field.required}
-                        />
+                  {TALK_INPUT_FIELDS.map((field) => {
+                    const isInvalid = invalidField === field.name;
+                    return (
+                      <div className="talk-form-row" key={field.name}>
+                        <div className={`talk-input-field${isInvalid ? ' is-error' : ''}`}>
+                          <span className="talk-field-icon" aria-hidden="true">
+                            {field.renderIcon()}
+                          </span>
+                          <input
+                            type={field.type}
+                            inputMode={field.inputMode}
+                            name={field.name}
+                            value={formData[field.name]}
+                            onChange={handleInputChange}
+                            placeholder={field.placeholder}
+                            className="talk-input"
+                            autoComplete={field.autoComplete}
+                            maxLength={field.maxLength}
+                            required={field.required}
+                            aria-invalid={isInvalid}
+                          />
+                        </div>
                       </div>
-                    </div>
-                  ))}
+                    );
+                  })}
 
                   {/* Row 5: Textarea */}
                   <div className="talk-form-row">
-                    <div className="talk-textarea-field">
+                    <div className={`talk-textarea-field${invalidField === 'message' ? ' is-error' : ''}`}>
                       <span className="talk-field-icon talk-textarea-icon" aria-hidden="true">
                         <ChatDotsIcon size={19} color="#B58748" />
                       </span>
@@ -320,6 +332,8 @@ export const LetsTalk: React.FC = () => {
                         placeholder="Tell us briefly about your requirements"
                         className="talk-textarea"
                         rows={3}
+                        maxLength={1000}
+                        aria-invalid={invalidField === 'message'}
                       />
                     </div>
                   </div>

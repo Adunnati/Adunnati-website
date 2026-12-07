@@ -1539,6 +1539,12 @@ footer {
     box-shadow: 0 0 0 2.5px rgba(181, 135, 72, 0.16);
 }
 
+.talk-input-field.is-error,
+.talk-textarea-field.is-error {
+    border-color: #C94A4A;
+    box-shadow: 0 0 0 2.5px rgba(201, 74, 74, 0.14);
+}
+
 .talk-field-icon {
     display: flex;
     align-items: center;
