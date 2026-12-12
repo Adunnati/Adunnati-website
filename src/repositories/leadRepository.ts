@@ -58,9 +58,24 @@ async function fetchJsonWithTimeout<T>(
 }
 
 /**
+ * Checks the browser geolocation permission state safely (returns 'unsupported' if Permissions API is unavailable).
+ */
+async function getGeoPermissionState(): Promise<PermissionState | 'unsupported'> {
+  if (typeof navigator === 'undefined' || !navigator.permissions?.query) {
+    return 'unsupported';
+  }
+  try {
+    const status = await navigator.permissions.query({ name: 'geolocation' });
+    return status.state;
+  } catch {
+    return 'unsupported';
+  }
+}
+
+/**
  * Requests browser geolocation bounded by a strict timeout guard so ignored prompts fall back cleanly.
  */
-function getBrowserCoordinates(timeoutMs: number): Promise<Coordinates | null> {
+function getBrowserCoordinates(timeoutMs: number, maximumAge: number): Promise<Coordinates | null> {
   if (typeof navigator === 'undefined' || !navigator.geolocation) {
     return Promise.resolve(null);
   }
@@ -86,7 +101,7 @@ function getBrowserCoordinates(timeoutMs: number): Promise<Coordinates | null> {
       () => finish(null),
       {
         timeout: timeoutMs,
-        maximumAge: 60_000,
+        maximumAge,
         enableHighAccuracy: false,
       }
     );
@@ -113,14 +128,41 @@ async function reverseGeocode(lat: number, lon: number, timeoutMs = 3500): Promi
 }
 
 /**
- * Resolves the visitor's human-readable address, returning a fallback string on denial or timeout.
+ * Resolves the visitor's human-readable address, returning a fallback string immediately if denied or on timeout.
  */
 export async function resolveGeoAddress(timeoutMs = 4000): Promise<string> {
-  const coords = await getBrowserCoordinates(timeoutMs);
+  const permissionState = await getGeoPermissionState();
+  if (permissionState === 'denied') {
+    return 'Location not available';
+  }
+
+  const maximumAge = permissionState === 'granted' ? 300_000 : 60_000;
+  const coords = await getBrowserCoordinates(timeoutMs, maximumAge);
   if (!coords) {
     return 'Location not available';
   }
   return reverseGeocode(coords.lat, coords.lon);
+}
+
+/**
+ * Best-effort keepalive dispatch for pagehide/visibilitychange so leads are never lost if a visitor closes the page mid-prompt.
+ */
+export function flushLeadOnUnload(payload: CreateLeadPayload): boolean {
+  try {
+    void fetch(CREATE_LEAD_URL, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(payload),
+      keepalive: true,
+    }).catch(() => {
+      // Unload flush is best-effort; errors cannot be surfaced after tab close
+    });
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 /**
@@ -136,6 +178,7 @@ export async function submitLead(payload: CreateLeadPayload): Promise<CreateLead
           'Content-Type': 'application/json',
         },
         body: JSON.stringify(payload),
+        keepalive: true,
       },
       15000
     );

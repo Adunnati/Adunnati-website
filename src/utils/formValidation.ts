@@ -18,13 +18,13 @@ const REPEATED_DIGITS_RE = /^(\d)\1+$/;
 export function validateTalkForm(data: TalkFormData): FormValidationError | null {
   const fullName = data.fullName.trim();
   if (!fullName) {
-    return { field: 'fullName', message: 'Please enter your full name.' };
+    return { field: 'fullName', message: 'Please enter your name.' };
   }
   if (fullName.length < 2 || fullName.length > 100) {
-    return { field: 'fullName', message: 'Full name must be between 2 and 100 characters.' };
+    return { field: 'fullName', message: 'Name must be between 2 and 100 characters.' };
   }
   if (!NAME_ALLOWED_RE.test(fullName) || !AT_LEAST_TWO_LETTERS_RE.test(fullName)) {
-    return { field: 'fullName', message: 'Please enter a valid full name using letters only.' };
+    return { field: 'fullName', message: 'Please enter a valid name using letters only.' };
   }
 
   const workEmail = data.workEmail.trim();

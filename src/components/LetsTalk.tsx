@@ -11,10 +11,10 @@ import {
   LockIcon,
 } from './icons/TalkIcons';
 import { ArrowUpRight } from './icons/ArrowUpRight';
-import { resolveGeoAddress, submitLead } from '../repositories/leadRepository';
+import { flushLeadOnUnload, resolveGeoAddress, submitLead } from '../repositories/leadRepository';
 import { getDeviceType, getTrackingDetails, splitName } from '../utils/tracking';
 import { validateTalkForm } from '../utils/formValidation';
-import type { TalkFormData } from '../types';
+import type { CreateLeadPayload, TalkFormData } from '../types';
 
 const INITIAL_FORM_DATA: TalkFormData = {
   fullName: '',
@@ -39,7 +39,7 @@ const TALK_INPUT_FIELDS: Array<{
     type: 'text',
     inputMode: 'text',
     maxLength: 100,
-    placeholder: 'Full Name *',
+    placeholder: 'Name *',
     autoComplete: 'name',
     required: true,
     renderIcon: () => <UserIcon size={19} color="#B58748" />,
@@ -83,9 +83,14 @@ export const LetsTalk: React.FC = () => {
   const [errorMessage, setErrorMessage] = useState('');
   const [invalidField, setInvalidField] = useState<keyof TalkFormData | null>(null);
   const formRef = useRef<HTMLFormElement>(null);
+  const unloadCleanupRef = useRef<(() => void) | null>(null);
 
   useEffect(() => {
     getTrackingDetails();
+    return () => {
+      unloadCleanupRef.current?.();
+      unloadCleanupRef.current = null;
+    };
   }, []);
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
@@ -120,28 +125,66 @@ export const LetsTalk: React.FC = () => {
     setInvalidField(null);
     setIsSubmitting(true);
 
+    const trackingDetails = getTrackingDetails();
+    const { firstName, lastName } = splitName(fullName);
+    const basePayload: CreateLeadPayload = {
+      firstName,
+      lastName,
+      email: workEmail,
+      phone: whatsappNumber,
+      companyName,
+      message,
+      trackingKey: trackingDetails.trackingKey,
+      source: trackingDetails.source,
+      utmMedium: trackingDetails.utmMedium,
+      utmCampaign: trackingDetails.utmCampaign,
+      pageUrl: trackingDetails.pageUrl,
+      geoLocation: 'Location not available',
+      deviceType: getDeviceType(),
+    };
+
+    let leadDispatched = false;
+    const flushIfNeeded = () => {
+      if (leadDispatched) return;
+      leadDispatched = true;
+      flushLeadOnUnload(basePayload);
+    };
+
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'hidden') {
+        flushIfNeeded();
+      }
+    };
+
+    window.addEventListener('pagehide', flushIfNeeded);
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    const cleanupUnloadListeners = () => {
+      window.removeEventListener('pagehide', flushIfNeeded);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+      if (unloadCleanupRef.current === cleanupUnloadListeners) {
+        unloadCleanupRef.current = null;
+      }
+    };
+    unloadCleanupRef.current = cleanupUnloadListeners;
+
     try {
-      const [geoLocation, trackingDetails] = await Promise.all([
-        resolveGeoAddress(4000),
-        Promise.resolve(getTrackingDetails()),
-      ]);
+      let geoLocation = 'Location not available';
+      try {
+        geoLocation = await resolveGeoAddress(4000);
+      } finally {
+        cleanupUnloadListeners();
+      }
 
-      const { firstName, lastName } = splitName(fullName);
+      if (leadDispatched) {
+        setFormData(INITIAL_FORM_DATA);
+        setIsSubmitted(true);
+        return;
+      }
 
+      leadDispatched = true;
       await submitLead({
-        firstName,
-        lastName,
-        email: workEmail,
-        phone: whatsappNumber,
-        companyName,
-        message,
-        trackingKey: trackingDetails.trackingKey,
-        source: trackingDetails.source,
-        utmMedium: trackingDetails.utmMedium,
-        utmCampaign: trackingDetails.utmCampaign,
-        pageUrl: trackingDetails.pageUrl,
+        ...basePayload,
         geoLocation,
-        deviceType: getDeviceType(),
       });
 
       setFormData(INITIAL_FORM_DATA);
@@ -153,6 +196,7 @@ export const LetsTalk: React.FC = () => {
           : 'Could not submit your enquiry. Please try again.';
       setErrorMessage(msg);
     } finally {
+      cleanupUnloadListeners();
       setIsSubmitting(false);
     }
   };
